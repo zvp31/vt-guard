@@ -4,7 +4,13 @@ A small console tool for Windows that watches a folder (Downloads by default) an
 
 When a new file appears, you get a Windows notification. Click it, and a console opens where you can check the file by its SHA-256 hash, or ask VirusTotal to scan it again.
 
-> I made this project to learn Python and English. Feedback is welcome!
+## About this project
+
+This is my **first project**. I made it to learn Python and English.
+
+The first version of the program was written by an AI. After that, I rewrote the code from scratch myself, so the idea and the final design are mine. While fixing bugs in my version, I got help from Claude (an AI assistant).
+
+Feedback and advice are welcome!
 
 ## Features
 
@@ -139,3 +145,4 @@ At the top of `vt_guard.py` you can change:
 ## Disclaimer
 
 This is a learning project. It is not affiliated with VirusTotal. Use it at your own risk and follow the [VirusTotal terms of service](https://www.virustotal.com/gui/terms-of-service).
+
