@@ -1,0 +1,5 @@
+# Dependencies for VT File Guard
+# Install with:  python -m pip install -r requirements.txt
+requests
+watchdog
+winotify; sys_platform == "win32"
