@@ -94,7 +94,7 @@ Commands inside the program:
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `help`                | Show the list of commands                                                                                                   |
 | `list`                | List all new files found since the start                                                                                    |
-| `check X`             | Check a file; `X` is a number from `list`, a file name (or part of it), or a full path. You can drag a file into the window |
+| `chk X`             | Check a file; `X` is a number from `list`, a file name (or part of it), or a full path. You can drag a file into the window |
 | `cak`                 | Change API key                                                                                                              |
 | `!command`            | Run any Windows command, for example `!dir`                                                                                 |
 | `cls` / `clear`       | Clear the console                                                                                                           |
