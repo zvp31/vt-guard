@@ -102,7 +102,7 @@ Commands inside the program:
 ### Check a single file
 
 ```
-python vt_guard.py scan "C:\path\to\file.exe"
+python vt_guard.py chk "C:\path\to\file.exe"
 ```
 
 This is also what runs when you click a notification.
