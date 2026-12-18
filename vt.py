@@ -4,6 +4,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -22,7 +23,7 @@ except ImportError:
 # Settings
 
 BASE_URL = "https://www.virustotal.com/api/v3"   # no trailing slash: paths start with "/"
-API_KEY_FILE = Path(__file__).resolve().parent / "vt_api_key.txt"
+APP_NAME = "vt-guard"   # the key is saved in %APPDATA%\vt-guard\config.json
 ALLOW_UPLOAD = True
 MAX_UPLOAD_SIZE = 32 * 1024 * 1024  # 32 MB in bytes
 MIN_REQUEST_INTERVAL = 15  # seconds between requests
@@ -56,7 +57,8 @@ BANNER = r"""
 HELP = f"""
 {CYAN}help{RESET} - Show this help message
 {CYAN}list{RESET} - List all monitored files
-{CYAN}check X{RESET} - check a file; X = number from list, file name, or path
+{CYAN}chk X{RESET} - check a file; X = number from list, file name, or path
+{CYAN}cak{RESET} - Change API key
 {CYAN}!cmd{RESET} - run a system command
 {CYAN}cls{RESET} - Clear the console
 {CYAN}quit{RESET} - Exit the program
@@ -88,11 +90,60 @@ def show_banner(subtitle=""):
     print()
 
 
+def get_config_path():
+    # %APPDATA% does not depend on where the program is launched from,
+    # so it works for both .py and .exe (a --onefile .exe unpacks into a temp folder)
+    base = os.environ.get("APPDATA")   # C:\Users\<name>\AppData\Roaming
+    folder = Path(base) / APP_NAME if base else Path.home() / f".{APP_NAME}"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "config.json"
+
+
 def load_api_key():
-    key = os.environ.get("VT_API_KEY")
-    if not key and API_KEY_FILE.is_file():
-        key = API_KEY_FILE.read_text(encoding="utf-8").strip()
-    return key
+    try:
+        data = json.loads(get_config_path().read_text(encoding="utf-8"))
+        return data.get("api_key") or None
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def save_api_key(key):
+    get_config_path().write_text(json.dumps({"api_key": key}), encoding="utf-8")
+
+
+def ask_api_key(allow_cancel=False):
+    while True:
+        hint = " (empty = cancel)" if allow_cancel else ""
+        key = input(f"{CYAN}Enter your VirusTotal API key{hint}: {RESET}").strip()
+        if not key and allow_cancel:
+            return None
+        if len(key) == 64 and key.isalnum():   # VirusTotal keys are 64 characters
+            return key
+        print(f"{YELLOW}This does not look like a key (64 characters expected).{RESET}")
+
+
+def get_or_ask_api_key():
+    """Called at startup: loads the saved key, or asks for it on the first run."""
+    global API_KEY
+    API_KEY = load_api_key()
+    if API_KEY:
+        return
+    print(f"{YELLOW}First run: a VirusTotal API key is needed.{RESET}")
+    API_KEY = ask_api_key()
+    save_api_key(API_KEY)
+    print(f"{GREEN}Key saved.{RESET}")
+
+
+def change_api_key():
+    """The CAK command: asks for a new key and saves it."""
+    global API_KEY
+    new_key = ask_api_key(allow_cancel=True)
+    if new_key is None:
+        print(f"{YELLOW}Cancelled.{RESET}")
+        return
+    API_KEY = new_key
+    save_api_key(new_key)
+    print(f"{GREEN}Key changed.{RESET}")
 
 
 def throttle():
@@ -282,13 +333,17 @@ def make_launcher(path):
     folder = Path(tempfile.gettempdir()) / "vt_guard"
     folder.mkdir(exist_ok=True)
     bat = folder / f"scan_{uuid.uuid4().hex[:8]}.bat"
-    script = Path(__file__).resolve()
     file_arg = str(path).replace("%", "%%")
+    if getattr(sys, "frozen", False):   # running as .exe: sys.executable is the program itself
+        run_line = f'"{sys.executable}" scan "{file_arg}"'
+    else:                               # running as .py: python + script path
+        script = Path(__file__).resolve()
+        run_line = f'"{sys.executable}" "{script}" scan "{file_arg}"'
     bat.write_text(
         "@echo off\r\n"
         "chcp 65001 >nul\r\n"
         "title VT File Guard\r\n"
-        f'"{sys.executable}" "{script}" scan "{file_arg}"\r\n'
+        f"{run_line}\r\n"
         "pause\r\n",
         encoding="utf-8",
     )
@@ -391,12 +446,14 @@ def run_watch(folder):
                 os.system("cls" if os.name == "nt" else "clear")
             elif command == "help":
                 print(HELP)
+            elif command == "cak":
+                change_api_key()
             elif command == "list":
                 if not pending:
                     print("No new files yet")
                 for number, path in enumerate(pending, start=1):
                     print(f" {number}. {path}")
-            elif command == "check":
+            elif command == "chk":
                 found = find_file(argument, folder)
                 if found:
                     try:
@@ -421,9 +478,7 @@ def run_scan(file_path):
 
 
 def main():
-    global API_KEY
     setup_console()
-    API_KEY = load_api_key()                                # was: load_api_key (no call)
     parser = argparse.ArgumentParser(description="VT File Guard")
     sub = parser.add_subparsers(dest="mode")
     watch_parser = sub.add_parser("watch", help="watch a folder")
@@ -431,8 +486,7 @@ def main():
     scan_parser = sub.add_parser("scan", help="check one file")
     scan_parser.add_argument("file")
     args = parser.parse_args()
-    if not API_KEY:
-        sys.exit("API key not found: set VT_API_KEY or create vt_api_key.txt")
+    get_or_ask_api_key()   # after parse_args, so "--help" works without a key
     if args.mode == "scan":
         run_scan(args.file)
     else:
